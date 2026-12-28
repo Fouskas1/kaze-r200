@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#101522">
+<title>Kaze R200 — Drag Racing Prototype</title>
+<style>
+:root{--bg:#101522;--panel:#1a2435;--line:#34445c;--cyan:#54e2df;--gold:#ffc857;--red:#ff626d;--white:#f4f7fb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--white);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;touch-action:none}
+#app{height:100dvh;width:100vw;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:radial-gradient(ellipse at 50% 0%,#26364d 0,#101522 65%)}
+header{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;flex-shrink:0;border-bottom:1px solid #29364a}
+.brand{font-weight:900;letter-spacing:2px;color:var(--cyan);font-size:14px}.sub{font-size:9px;color:#91a3ba}
+#screen{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+canvas{display:block;width:100%;height:100%;max-width:1100px;object-fit:contain;image-rendering:pixelated;border:1px solid #34445c;border-radius:8px;background:#172236}
+#hud{position:absolute;inset:10px 14px;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;max-width:1100px;margin:auto;width:calc(100% - 28px)}
+.hudtop{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.pill{background:#101827dd;border:1px solid #40516b;border-radius:6px;padding:6px 9px;font-size:10px;box-shadow:0 2px 8px #0005}
+#rpmWrap{width:min(38%,280px)}#rpmText{display:flex;justify-content:space-between;font-size:10px;margin-bottom:4px}
+#rpmBar{height:9px;background:#26344a;border:1px solid #52627a;border-radius:3px;overflow:hidden}
+#rpmFill{height:100%;width:0;background:linear-gradient(90deg,#54e2df 0 65%,#ffc857 65% 85%,#ff626d 85%)}
+#gear{font-size:26px;font-weight:900;color:var(--gold);line-height:1}
+#speed{font-size:20px;font-weight:900}
+#bottomHud{display:flex;justify-content:space-between;align-items:end;gap:8px}
+#status{font-size:11px;color:#d6e4f5;max-width:48%}
+.controls{height:94px;flex-shrink:0;display:flex;gap:9px;align-items:stretch;padding:7px 12px calc(7px + env(safe-area-inset-bottom));}
+button{font:inherit;color:var(--white);border:1px solid var(--line);border-radius:9px;background:linear-gradient(#26364d,#182438);font-weight:900;touch-action:manipulation;cursor:pointer;pointer-events:auto;user-select:none;-webkit-user-select:none}
+button:active{transform:translateY(1px);filter:brightness(1.25)}
+#shift{width:26%;background:linear-gradient(#a56a20,#654016);border-color:#e4a344;font-size:14px}
+#gas{flex:1;background:linear-gradient(#168c8a,#115d68);border-color:#54e2df;font-size:18px}
+#nitro{width:22%;background:linear-gradient(#394b9c,#222d63);border-color:#778bff;font-size:12px}
+#overlay{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;background:#0b111ddd;border-radius:8px;padding:12px}
+.dialog{width:min(520px,96%);max-height:100%;overflow:auto;background:#182438;border:1px solid #435773;border-radius:12px;padding:18px;box-shadow:0 14px 40px #0009;text-align:center}
+h1{font-size:clamp(20px,4vw,32px);margin:0 0 5px;color:var(--cyan);letter-spacing:2px}
+h2{font-size:16px;margin:0 0 10px}
+p{font-size:11px;line-height:1.55;color:#b9c8da}
+.row{display:flex;gap:8px;margin:12px 0}.row button{flex:1;padding:12px 7px;font-size:11px}
+.primary{width:100%;padding:14px;background:linear-gradient(#19a6a0,#126a70);border-color:#69f0e9;margin-top:8px}
+.secondary{padding:10px 14px;margin-top:8px}
+.selected{outline:2px solid var(--gold);color:var(--gold)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+.stat{background:#101827;border:1px solid #34445c;padding:8px;border-radius:7px;font-size:10px}.stat b{display:block;font-size:16px;color:var(--gold);margin-top:4px}
+.hidden{display:none!important}
+#rotate{display:none;position:absolute;inset:0;background:#101522;z-index:5;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:14px}
+@media (orientation:portrait){#app{position:absolute;left:100vw;top:0;width:100dvh;height:100vw;transform:rotate(90deg);transform-origin:top left;max-width:none}#rotate{display:none}}
+@media(max-height:420px){header{height:30px}.controls{height:72px;padding-top:4px}.pill{padding:4px 6px}.dialog{padding:10px}.dialog p{margin:6px 0}.primary{padding:9px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><div class="brand">KAZE R200</div><div class="sub">DRAG RACING // CAREER UPDATE 0.4</div></div><div class="sub" id="modeLabel">GARAGE</div></header>
+<div id="screen">
+<canvas id="game" width="960" height="500" aria-label="Drag racing game"></canvas>
+<div id="hud" class="hidden">
+ <div class="hudtop">
+  <div class="pill" id="rpmWrap"><div id="rpmText"><span>ENGINE RPM</span><b id="rpmNum">900</b></div><div id="rpmBar"><div id="rpmFill"></div></div></div>
+  <div class="pill"><div class="sub">GEAR</div><div id="gear">N</div></div>
+  <div class="pill"><div class="sub">SPEED</div><div><span id="speed">0</span> <small>KM/H</small></div></div>
+  <div class="pill"><div class="sub">DISTANCE</div><b id="distance">402 m</b></div>
+ </div>
+ <div id="bottomHud"><div class="pill" id="status">READY</div><div class="pill">BEST: <b id="best">—</b></div></div>
+</div>
+<div id="overlay">
+ <div class="dialog" id="menu">
+  <h1>KAZE R200</h1><h2>STREET STRIP // CAREER MODE</h2>
+  <p>Ένα μικρό drag racing prototype. Ρύθμισε το κιβώτιο, πάτα γκάζι και κάνε σωστές αλλαγές πριν τον κόφτη.</p>
+  <div class="stats"><div class="stat">CASH<b id="menuCash">$2,000</b></div><div class="stat">WINS<b id="menuWins">0</b></div><div class="stat">CLASS<b id="menuClass">STREET</b></div></div>
+  <p id="careerHint">Κέρδισε αγώνες, μάζεψε χρήματα και ξεκλείδωσε ισχυρότερα αυτοκίνητα.</p>
+  <p><b>TRANSMISSION</b></p>
+  <div class="row"><button id="manual" class="selected">MANUAL · OWNED</button><button id="auto" disabled>AUTO · LOCKED</button></div>
+  <p id="gearboxInfo">Ξεκινάς με χειροκίνητο κιβώτιο. Το αυτόματο ξεκλειδώνεται αγοράζοντάς το στο Garage.</p>
+  <div class="row"><button id="garageShop">GARAGE / GEARBOX</button></div>
+  <button class="primary" id="start">START RACE</button>
+ </div>
+ <div class="dialog hidden" id="shop">
+  <h1>GARAGE</h1><h2 id="garageCarTitle">KAZE R200 · STREET</h2>
+  <div class="stats"><div class="stat">CASH<b id="cash">$2,000</b></div><div class="stat">WINS<b id="garageWins">0</b></div><div class="stat">CLASS<b id="garageClass">STREET</b></div></div>
+  <p id="garageCarInfo">Το πρώτο σου αυτοκίνητο. Κέρδισε αγώνες για να ξεκλειδώσεις νέες κατηγορίες.</p>
+  <div class="row"><button id="prevCar">◀ CAR</button><button id="nextCar">CAR ▶</button></div>
+  <button class="primary" id="carAction">SELECT CAR</button>
+  <div class="row"><button id="upgradeEngine">ENGINE +1</button><button id="upgradeTires">TIRES +1</button></div>
+  <p id="upgradeInfo">Οι αναβαθμίσεις βελτιώνουν την επιτάχυνση και την τελική ταχύτητα.</p>
+  <p><b>TRANSMISSION</b> · Manual δωρεάν / Automatic $1,500</p>
+  <button class="primary" id="buyAuto">BUY AUTOMATIC — $1,500</button>
+  <button class="secondary" id="backMenu">BACK</button>
+ </div>
+ <div class="dialog hidden" id="result">
+  <h1 id="resultTitle">FINISH!</h1><h2 id="resultTime">TIME: 0.00 s</h2>
+  <p id="resultMsg">Καλή προσπάθεια.</p>
+  <div class="stats"><div class="stat">TOP SPEED<b id="topSpeed">0</b></div><div class="stat">GEARBOX<b id="resultGear">MANUAL</b></div><div class="stat">WIN REWARD<b>+$250</b></div></div>
+  <button class="primary" id="again">RACE AGAIN</button><button class="secondary" id="garage">GARAGE</button>
+ </div>
+</div>
+<div id="rotate">↻<br><br>Το παιχνίδι περιστρέφεται οριζόντια.</div>
+<div class="controls">
+ <button id="shift" class="hidden">SHIFT ▲</button>
+ <button id="gas" class="hidden">HOLD TO ACCELERATE</button>
+ <button id="nitro" class="hidden">NITRO<br>BOOST</button>
+</div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const $=id=>document.getElementById(id);
+let mode='manual',state='menu',raf=0,last=0,elapsed=0,countdown=0,finishTime=0;
+const SAVE_KEY='kazeR200Career_v04';
+const roster=[
+ {id:'r200',name:'KAZE R200',className:'STREET',price:0,unlock:0,hp:280,color:'#e85b49',max:150},
+ {id:'s240',name:'KAZE S240',className:'SPORT',price:3500,unlock:3,hp:360,color:'#55a6e8',max:165},
+ {id:'vx8',name:'KAZE VX8',className:'PRO',price:8500,unlock:8,hp:480,color:'#b17be8',max:182},
+ {id:'gtx',name:'KAZE GTX',className:'ELITE',price:18000,unlock:15,hp:620,color:'#e6bd4e',max:205}
+];
+let career={cash:2000,wins:0,owned:['r200'],selected:'r200',autoOwned:false,engine:0,tires:0};
+try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(saved&&typeof saved==='object')career={...career,...saved}}catch(e){}
+let cash=career.cash,autoOwned=!!career.autoOwned,garageIndex=0;
+function currentCar(){return roster.find(v=>v.id===career.selected)||roster[0]}
+function tierForWins(w){return w>=15?'ELITE':w>=8?'PRO':w>=3?'SPORT':'STREET'}
+function saveCareer(){career.cash=cash;career.autoOwned=autoOwned;try{localStorage.setItem(SAVE_KEY,JSON.stringify(career))}catch(e){};updateCareerUI()}
+function updateCareerUI(){
+ const cls=tierForWins(career.wins),cc=currentCar();
+ ['menuCash','cash'].forEach(id=>{if($(id))$(id).textContent='$'+cash.toLocaleString('en-US')});
+ ['menuWins','garageWins'].forEach(id=>{if($(id))$(id).textContent=career.wins});
+ ['menuClass','garageClass'].forEach(id=>{if($(id))$(id).textContent=cls});
+ if($('careerHint'))$('careerHint').textContent=`${cc.name} · ${cc.hp+career.engine*25} HP · Επόμενη κατηγορία: ${cls==='STREET'?'SPORT (3 νίκες)':cls==='SPORT'?'PRO (8 νίκες)':cls==='PRO'?'ELITE (15 νίκες)':'Κορυφή!'}`;
+}
+let car={x:170,speed:0,rpm:900,gear:1,top:0,nitro:1};
+let rival={x:170,speed:0};
+let gas=false,nitro=false,shiftFlash=0,tree=0,cam=0,best=null;
+const gears=[0,3.05,2.12,1.52,1.18,.92],ratios=[0,3.05,2.12,1.52,1.18,.92];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function setMode(m){mode=(m==='auto'&&autoOwned)?'auto':'manual';$('manual').classList.toggle('selected',mode==='manual');$('auto').classList.toggle('selected',mode==='auto');$('auto').disabled=!autoOwned;$('auto').textContent=autoOwned?'AUTOMATIC · OWNED':'AUTO · LOCKED';$('gearboxInfo').textContent=autoOwned?'Επίλεξε χειροκίνητο ή αγόρασμένο αυτόματο κιβώτιο.':'Ξεκινάς με χειροκίνητο κιβώτιο. Το αυτόματο αγοράζεται από το Garage.'}
+$('manual').addEventListener('click',()=>setMode('manual'));
+$('auto').addEventListener('click',()=>{if(autoOwned)setMode('auto')});
+function showMenu(){state='menu';$('overlay').classList.remove('hidden');$('menu').classList.remove('hidden');$('shop').classList.add('hidden');$('result').classList.add('hidden');$('hud').classList.add('hidden');['shift','gas','nitro'].forEach(x=>$(x).classList.add('hidden'));$('modeLabel').textContent='CAREER';updateCareerUI();setMode(mode)}
+function renderShop(){
+ const cc=roster[garageIndex],owned=career.owned.includes(cc.id),unlocked=career.wins>=cc.unlock;
+ $('garageCarTitle').textContent=cc.name+' · '+cc.className;
+ $('garageCarInfo').textContent=owned?(career.selected===cc.id?'Είναι το ενεργό σου αυτοκίνητο.':'Το έχεις ήδη στην κατοχή σου.'):(unlocked?`Διαθέσιμο για αγορά · ${cc.hp} HP · $${cc.price.toLocaleString('en-US')}`:`Κλειδωμένο: χρειάζεσαι ${cc.unlock} νίκες (έχεις ${career.wins}).`);
+ $('carAction').textContent=owned?(career.selected===cc.id?'SELECTED':'SELECT CAR'):unlocked?`BUY CAR — $${cc.price.toLocaleString('en-US')}`:`LOCKED · ${cc.unlock} WINS`;
+ $('carAction').disabled=(!owned&&!unlocked)||(owned&&career.selected===cc.id)||(!owned&&cash<cc.price);
+ $('cash').textContent='$'+cash.toLocaleString('en-US');$('garageWins').textContent=career.wins;$('garageClass').textContent=tierForWins(career.wins);
+ $('upgradeEngine').textContent=`ENGINE +1 · $${(1200+career.engine*900).toLocaleString('en-US')}`;
+ $('upgradeTires').textContent=`TIRES +1 · $${(900+career.tires*700).toLocaleString('en-US')}`;
+ $('upgradeEngine').disabled=career.engine>=5||cash<1200+career.engine*900;
+ $('upgradeTires').disabled=career.tires>=5||cash<900+career.tires*700;
+ $('upgradeInfo').textContent=`Engine Lv.${career.engine}/5 · Tires Lv.${career.tires}/5 · Αυτόματο: ${autoOwned?'ΑΓΟΡΑΣΜΕΝΟ':'ΚΛΕΙΔΩΜΕΝΟ'}`;
+ $('buyAuto').disabled=autoOwned||cash<1500;$('buyAuto').textContent=autoOwned?'AUTOMATIC PURCHASED':cash<1500?'NEED MORE CASH':'BUY AUTOMATIC — $1,500';
+ updateCareerUI();
+}
+function showShop(){state='shop';$('menu').classList.add('hidden');$('result').classList.add('hidden');$('shop').classList.remove('hidden');garageIndex=roster.findIndex(v=>v.id===career.selected);if(garageIndex<0)garageIndex=0;renderShop()}
+$('garageShop').addEventListener('click',showShop);
+$('backMenu').addEventListener('click',showMenu);
+$('buyAuto').addEventListener('click',()=>{if(!autoOwned&&cash>=1500){cash-=1500;autoOwned=true;saveCareer();setMode('auto');renderShop()}});
+$('prevCar').addEventListener('click',()=>{garageIndex=(garageIndex+roster.length-1)%roster.length;renderShop()});
+$('nextCar').addEventListener('click',()=>{garageIndex=(garageIndex+1)%roster.length;renderShop()});
+$('carAction').addEventListener('click',()=>{const v=roster[garageIndex];if(career.owned.includes(v.id)){career.selected=v.id}else if(career.wins>=v.unlock&&cash>=v.price){cash-=v.price;career.owned.push(v.id);career.selected=v.id}saveCareer();renderShop()});
+$('upgradeEngine').addEventListener('click',()=>{const cost=1200+career.engine*900;if(career.engine<5&&cash>=cost){cash-=cost;career.engine++;saveCareer();renderShop()}});
+$('upgradeTires').addEventListener('click',()=>{const cost=900+career.tires*700;if(career.tires<5&&cash>=cost){cash-=cost;career.tires++;saveCareer();renderShop()}});
+function lockLandscape(){
+ try{
+  const orientation=window.screen && window.screen.orientation;
+  if(orientation && typeof orientation.lock==='function'){
+   const result=orientation.lock('landscape');
+   if(result && typeof result.catch==='function') result.catch(()=>{});
+  }
+ }catch(e){}
+}
+function begin(){lockLandscape();state='countdown';elapsed=0;countdown=3;finishTime=0;cam=0;car={x:170,speed:0,rpm:950,gear:1,top:0,nitro:1};rival={x:170,speed:0};gas=false;nitro=false;tree=0;$('overlay').classList.add('hidden');$('hud').classList.remove('hidden');$('modeLabel').textContent=mode.toUpperCase()+' RACE';$('shift').classList.toggle('hidden',mode!=='manual');$('gas').classList.remove('hidden');$('nitro').classList.remove('hidden');updateHud();last=performance.now();cancelAnimationFrame(raf);draw();raf=requestAnimationFrame(loop)}
+let startPointerHandled=false;
+$('start').addEventListener('pointerup',e=>{
+ e.preventDefault();startPointerHandled=true;begin();
+ setTimeout(()=>{startPointerHandled=false},500);
+});
+$('start').addEventListener('click',e=>{
+ e.preventDefault();
+ if(startPointerHandled){startPointerHandled=false;return;}
+ begin();
+});
+$('again').addEventListener('click',e=>{e.preventDefault();begin()});
+$('garage').addEventListener('click',e=>{e.preventDefault();showMenu()});
+function press(el,down,up){el.addEventListener('pointerdown',e=>{e.preventDefault();down()});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();up()}))}
+press($('gas'),()=>gas=true,()=>gas=false);
+press($('nitro'),()=>nitro=true,()=>nitro=false);
+$('shift').addEventListener('pointerdown',e=>{e.preventDefault();shiftUp()});
+function shiftUp(){if(state!=='race'||mode!=='manual'||car.gear>=5)return; if(car.rpm>5000&&car.rpm<7600){car.gear++;shiftFlash=.25}else{car.rpm=Math.max(900,car.rpm-900);shiftFlash=.35}}
+function update(dt){
+ if(state==='countdown'){countdown-=dt;if(countdown<=0){state='race';tree=1;elapsed=0}return}
+ if(state!=='race')return;
+ elapsed+=dt;
+ const g=gas?1:0;
+ const ratio=ratios[car.gear];
+ const traction=1.0;
+ let boost=nitro&&car.nitro>0?1.55:1;
+ if(boost>1)car.nitro=Math.max(0,car.nitro-dt*.42);else car.nitro=Math.min(1,car.nitro+dt*.07);
+ const spec=currentCar();
+ const maxSpeed=(spec.max+career.tires*3)*(mode==='manual'?1:1.02);
+ const accel=g? (9.5+ratio*2.0+career.engine*1.15+career.tires*.35)*boost*traction: -2.4;
+ car.speed=clamp(car.speed+accel*dt,0,maxSpeed);
+ const targetRpm=car.speed<2?900:900+(car.speed*ratio*55);
+ car.rpm+=(clamp(targetRpm,900,7900)-car.rpm)*Math.min(1,dt*4.5);
+ if(mode==='auto'&&car.rpm>6900&&car.gear<5){car.gear++;car.rpm=4800}
+ if(mode==='manual'&&car.rpm>7900){car.speed=Math.max(0,car.speed-9*dt);car.rpm=7700}
+ car.top=Math.max(car.top,car.speed);
+ // AI rival: slightly variable but fair
+ const rivalTarget=car.speed>12?car.speed*.985+5:car.speed+14;
+ rival.speed+=(rivalTarget-rival.speed)*Math.min(1,dt*1.3);
+ rival.x+=rival.speed*dt*1.8;
+ car.x+=car.speed*dt*1.8;
+ cam=Math.max(0,car.x-350);
+ if(car.x>=890||rival.x>=890||elapsed>45){finish()}
+ if(shiftFlash>0)shiftFlash-=dt;
+}
+function finish(){if(state!=='race')return;state='finish';finishTime=elapsed;const won=car.x>=rival.x;if(won){cash+=250;career.wins++;saveCareer()}$('resultTitle').textContent=won?'YOU WIN!':'RACE OVER';$('resultTime').textContent='TIME: '+finishTime.toFixed(2)+' s';$('resultMsg').textContent=won?`Καθαρή νίκη! +$250 · Σύνολο νικών: ${career.wins}.`:'Ο αντίπαλος πέρασε πρώτος. Δοκίμασε καλύτερο launch και αλλαγές.';$('topSpeed').textContent=Math.round(car.top)+' km/h';$('resultGear').textContent=mode.toUpperCase();$('overlay').classList.remove('hidden');$('menu').classList.add('hidden');$('result').classList.remove('hidden');$('hud').classList.add('hidden');['shift','gas','nitro'].forEach(x=>$(x).classList.add('hidden'));$('modeLabel').textContent='RESULTS'}
+function updateHud(){$('rpmNum').textContent=Math.round(car.rpm);$('rpmFill').style.width=(car.rpm/8000*100)+'%';$('gear').textContent=car.gear;$('speed').textContent=Math.round(car.speed*1.15);$('distance').textContent=Math.max(0,402-Math.round(car.x-170))+' m';$('status').textContent=state==='countdown'?'GET READY':mode==='manual'?'SHIFT AT 5,500–7,000 RPM':'HOLD TO ACCELERATE'}
+function drawCar(x,y,color,scale=1){
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ ctx.fillStyle='#080d16';ctx.fillRect(4,24,112,23);ctx.fillStyle=color;ctx.fillRect(12,13,91,19);ctx.fillRect(31,4,50,13);
+ ctx.fillStyle='#a9d8e8';ctx.fillRect(39,7,18,9);ctx.fillRect(60,7,16,9);
+ ctx.fillStyle='#182234';ctx.fillRect(7,28,106,5);ctx.fillStyle='#ffc857';ctx.fillRect(101,17,7,5);ctx.fillStyle='#ff5d68';ctx.fillRect(12,17,6,6);
+ ctx.fillStyle='#090d13';ctx.beginPath();ctx.arc(32,39,11,0,Math.PI*2);ctx.arc(91,39,11,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#93a4b8';ctx.beginPath();ctx.arc(32,39,5,0,Math.PI*2);ctx.arc(91,39,5,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+function draw(){
+ const w=960,h=500;ctx.clearRect(0,0,w,h);
+ // sky / distant city
+ const grad=ctx.createLinearGradient(0,0,0,340);grad.addColorStop(0,'#1c2b43');grad.addColorStop(1,'#59657a');ctx.fillStyle=grad;ctx.fillRect(0,0,w,340);
+ ctx.fillStyle='#26344b';for(let i=0;i<18;i++){let bx=((i*83-cam*.16)%1100+1100)%1100-70;let bh=55+(i*37)%120;ctx.fillRect(bx,260-bh,48,bh);ctx.fillStyle='#e7bb67';for(let j=0;j<3;j++)ctx.fillRect(bx+8+j*12,275-bh,4,5);ctx.fillStyle='#26344b'}
+ // horizon
+ ctx.fillStyle='#354557';ctx.fillRect(0,315,w,185);ctx.fillStyle='#202a36';ctx.fillRect(0,340,w,160);
+ // lane
+ ctx.fillStyle='#59616b';ctx.fillRect(0,365,w,110);ctx.fillStyle='#e9e3ca';ctx.fillRect(0,365,w,5);ctx.fillRect(0,468,w,5);
+ for(let i=0;i<12;i++){let x=((i*110-cam*1.2)%1100+1100)%1100-50;ctx.fillStyle='#d5d9d8';ctx.fillRect(x,416,48,4)}
+ // finish line
+ let fx=890-cam*.0;ctx.fillStyle='#f3f4f5';for(let i=0;i<6;i++)for(let j=0;j<2;j++){ctx.fillStyle=(i+j)%2?'#172236':'#f3f4f5';ctx.fillRect(fx+i*8,365+j*10,8,10)}
+ // starting tree
+ ctx.fillStyle='#111827';ctx.fillRect(38,260,16,100);ctx.fillStyle='#65768b';ctx.fillRect(44,250,4,110);
+ for(let i=0;i<3;i++){ctx.fillStyle=state==='countdown'&&countdown<=(3-i)?'#ffc857':'#3b4658';ctx.beginPath();ctx.arc(46,268+i*17,6,0,Math.PI*2);ctx.fill()}
+ if(state==='countdown'){ctx.fillStyle='#fff';ctx.font='bold 80px monospace';ctx.textAlign='center';ctx.fillText(countdown>0?Math.ceil(countdown):'GO!',480,170)}
+ const playerX=state==='menu'?180:170+(car.x-170)*.45;
+ const rivalX=state==='menu'?570:170+(rival.x-170)*.45;
+ drawCar(rivalX,320,'#e1e4eb',1.05);drawCar(playerX,395,currentCar().color,1.08);
+ // labels
+ ctx.fillStyle='#fff';ctx.font='bold 13px monospace';ctx.textAlign='left';ctx.fillText(currentCar().name,playerX,455);ctx.fillText('RIVAL',rivalX,380);
+ if(state==='menu'){ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 17px monospace';ctx.fillText('402 M DRAG STRIP',480,85)}
+ if(state==='finish'){ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 30px monospace';ctx.fillText('FINISH',480,140)}
+}
+function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw();if(state==='race'||state==='countdown'){updateHud();raf=requestAnimationFrame(loop)}}
+function idle(){draw()}
+window.addEventListener('resize',idle);updateCareerUI();showMenu();draw();
+})();
+</script>
+</body>
+</html>
